@@ -2,11 +2,34 @@ const express = require('express');
 const cors = require('cors');
 const db = require('./db');
 
+const TAG_MAX_LENGTH = 255;
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+function validateTags(tags) {
+  if (!tags || !Array.isArray(tags)) {
+    return { valid: true };
+  }
+  
+  for (const tag of tags) {
+    if (typeof tag !== 'string') {
+      return { valid: false, error: 'Tag must be a string' };
+    }
+    const trimmed = tag.trim();
+    if (trimmed.length === 0) {
+      return { valid: false, error: 'Tag cannot be empty or whitespace only' };
+    }
+    if (trimmed.length > TAG_MAX_LENGTH) {
+      return { valid: false, error: `Tag exceeds maximum length of ${TAG_MAX_LENGTH} characters` };
+    }
+  }
+  
+  return { valid: true };
+}
 
 app.get('/api/snippets', (req, res) => {
   const { tag, search } = req.query;
@@ -60,11 +83,23 @@ app.get('/api/snippets/:id', (req, res) => {
 app.post('/api/snippets', (req, res) => {
   const { title, content, tags } = req.body;
   
-  if (!title || !content) {
-    return res.status(400).json({ error: 'Title and content are required' });
+  const trimmedTitle = title ? title.trim() : '';
+  const trimmedContent = content ? content.trim() : '';
+  
+  if (!trimmedTitle) {
+    return res.status(400).json({ error: 'Title cannot be empty or whitespace only' });
   }
   
-  db.run('INSERT INTO snippets (title, content) VALUES (?, ?)', [title, content], function(err) {
+  if (!trimmedContent) {
+    return res.status(400).json({ error: 'Content cannot be empty or whitespace only' });
+  }
+  
+  const tagValidation = validateTags(tags);
+  if (!tagValidation.valid) {
+    return res.status(400).json({ error: tagValidation.error });
+  }
+  
+  db.run('INSERT INTO snippets (title, content) VALUES (?, ?)', [trimmedTitle, trimmedContent], function(err) {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
@@ -95,7 +130,23 @@ app.put('/api/snippets/:id', (req, res) => {
   const { id } = req.params;
   const { title, content, tags } = req.body;
   
-  db.run('UPDATE snippets SET title = ?, content = ? WHERE id = ?', [title, content, id], function(err) {
+  const trimmedTitle = title ? title.trim() : '';
+  const trimmedContent = content ? content.trim() : '';
+  
+  if (!trimmedTitle) {
+    return res.status(400).json({ error: 'Title cannot be empty or whitespace only' });
+  }
+  
+  if (!trimmedContent) {
+    return res.status(400).json({ error: 'Content cannot be empty or whitespace only' });
+  }
+  
+  const tagValidation = validateTags(tags);
+  if (!tagValidation.valid) {
+    return res.status(400).json({ error: tagValidation.error });
+  }
+  
+  db.run('UPDATE snippets SET title = ?, content = ? WHERE id = ?', [trimmedTitle, trimmedContent, id], function(err) {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
@@ -153,6 +204,21 @@ app.get('/api/tags', (req, res) => {
       return res.status(500).json({ error: err.message });
     }
     res.json(rows.map(row => row.name));
+  });
+});
+
+app.delete('/api/snippets/cleanup/empty', (req, res) => {
+  db.run('DELETE FROM snippet_tags WHERE snippet_id IN (SELECT id FROM snippets WHERE TRIM(content) = "")', (err) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    db.run('DELETE FROM snippets WHERE TRIM(content) = ""', function(err) {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      res.json({ message: `Deleted ${this.changes} empty content snippet(s)` });
+    });
   });
 });
 
