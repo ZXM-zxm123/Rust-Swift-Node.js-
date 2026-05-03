@@ -161,7 +161,18 @@ async fn main() -> Result<(), String> {
     
     match cli.command {
         Commands::Add { title, content, tags } => {
-            let snippet = add_snippet(&client, &cli.server, &title, &content, &tags).await?;
+            let trimmed_title = title.trim();
+            let trimmed_content = content.trim();
+            
+            if trimmed_title.is_empty() {
+                return Err("Title cannot be empty or whitespace only".to_string());
+            }
+            
+            if trimmed_content.is_empty() {
+                return Err("Content cannot be empty or whitespace only".to_string());
+            }
+            
+            let snippet = add_snippet(&client, &cli.server, trimmed_title, trimmed_content, &tags).await?;
             println!("Snippet added successfully!");
             println!("ID: {}", snippet.id);
             
