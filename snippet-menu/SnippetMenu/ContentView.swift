@@ -8,6 +8,13 @@ struct Snippet: Identifiable, Codable {
     let created_at: String
 }
 
+let TAG_MAX_LENGTH = 255
+
+func validateTag(_ tag: String) -> Bool {
+    let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !trimmed.isEmpty && trimmed.count <= TAG_MAX_LENGTH
+}
+
 struct ContentView: View {
     @State private var searchText = ""
     @State private var snippets: [Snippet] = []
@@ -100,7 +107,16 @@ struct ContentView: View {
                         let decoded = try JSONDecoder().decode([Snippet].self, from: data)
                         self.snippets = decoded.filter { snippet in
                             let trimmedContent = snippet.content.trimmingCharacters(in: .whitespacesAndNewlines)
-                            return !trimmedContent.isEmpty
+                            let validTags = snippet.tags.filter { validateTag($0) }
+                            return !trimmedContent.isEmpty && !validTags.isEmpty
+                        }.map { snippet in
+                            Snippet(
+                                id: snippet.id,
+                                title: snippet.title,
+                                content: snippet.content,
+                                tags: snippet.tags.filter { validateTag($0) },
+                                created_at: snippet.created_at
+                            )
                         }
                         self.saveCache()
                     } catch {

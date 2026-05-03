@@ -58,6 +58,21 @@ fn get_cache_path() -> PathBuf {
     home.join(".snippets_cache.json")
 }
 
+const TAG_MAX_LENGTH: usize = 255;
+
+fn validate_tags(tags: &[String]) -> Result<(), String> {
+    for tag in tags {
+        let trimmed = tag.trim();
+        if trimmed.is_empty() {
+            return Err("Tag cannot be empty or whitespace only".to_string());
+        }
+        if trimmed.len() > TAG_MAX_LENGTH {
+            return Err(format!("Tag '{}' exceeds maximum length of {} characters", trimmed, TAG_MAX_LENGTH));
+        }
+    }
+    Ok(())
+}
+
 async fn fetch_snippets(client: &Client, server: &str) -> Result<Vec<Snippet>, String> {
     let res = client.get(format!("{}/api/snippets", server))
         .send()
@@ -170,6 +185,10 @@ async fn main() -> Result<(), String> {
             
             if trimmed_content.is_empty() {
                 return Err("Content cannot be empty or whitespace only".to_string());
+            }
+            
+            if let Err(e) = validate_tags(&tags) {
+                return Err(e);
             }
             
             let snippet = add_snippet(&client, &cli.server, trimmed_title, trimmed_content, &tags).await?;
