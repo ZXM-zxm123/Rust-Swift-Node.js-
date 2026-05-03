@@ -60,11 +60,18 @@ app.get('/api/snippets/:id', (req, res) => {
 app.post('/api/snippets', (req, res) => {
   const { title, content, tags } = req.body;
   
-  if (!title || !content) {
-    return res.status(400).json({ error: 'Title and content are required' });
+  const trimmedTitle = title ? title.trim() : '';
+  const trimmedContent = content ? content.trim() : '';
+  
+  if (!trimmedTitle) {
+    return res.status(400).json({ error: 'Title cannot be empty or whitespace only' });
   }
   
-  db.run('INSERT INTO snippets (title, content) VALUES (?, ?)', [title, content], function(err) {
+  if (!trimmedContent) {
+    return res.status(400).json({ error: 'Content cannot be empty or whitespace only' });
+  }
+  
+  db.run('INSERT INTO snippets (title, content) VALUES (?, ?)', [trimmedTitle, trimmedContent], function(err) {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
@@ -95,7 +102,18 @@ app.put('/api/snippets/:id', (req, res) => {
   const { id } = req.params;
   const { title, content, tags } = req.body;
   
-  db.run('UPDATE snippets SET title = ?, content = ? WHERE id = ?', [title, content, id], function(err) {
+  const trimmedTitle = title ? title.trim() : '';
+  const trimmedContent = content ? content.trim() : '';
+  
+  if (!trimmedTitle) {
+    return res.status(400).json({ error: 'Title cannot be empty or whitespace only' });
+  }
+  
+  if (!trimmedContent) {
+    return res.status(400).json({ error: 'Content cannot be empty or whitespace only' });
+  }
+  
+  db.run('UPDATE snippets SET title = ?, content = ? WHERE id = ?', [trimmedTitle, trimmedContent, id], function(err) {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
@@ -153,6 +171,21 @@ app.get('/api/tags', (req, res) => {
       return res.status(500).json({ error: err.message });
     }
     res.json(rows.map(row => row.name));
+  });
+});
+
+app.delete('/api/snippets/cleanup/empty', (req, res) => {
+  db.run('DELETE FROM snippet_tags WHERE snippet_id IN (SELECT id FROM snippets WHERE TRIM(content) = "")', (err) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    db.run('DELETE FROM snippets WHERE TRIM(content) = ""', function(err) {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      res.json({ message: `Deleted ${this.changes} empty content snippet(s)` });
+    });
   });
 });
 

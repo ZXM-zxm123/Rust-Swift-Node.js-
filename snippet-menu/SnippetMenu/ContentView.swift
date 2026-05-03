@@ -97,7 +97,11 @@ struct ContentView: View {
                 
                 if let data = data {
                     do {
-                        self.snippets = try JSONDecoder().decode([Snippet].self, from: data)
+                        let decoded = try JSONDecoder().decode([Snippet].self, from: data)
+                        self.snippets = decoded.filter { snippet in
+                            let trimmedContent = snippet.content.trimmingCharacters(in: .whitespacesAndNewlines)
+                            return !trimmedContent.isEmpty
+                        }
                         self.saveCache()
                     } catch {
                         print("Failed to decode: \(error)")
